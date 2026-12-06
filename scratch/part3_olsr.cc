@@ -103,7 +103,7 @@ SetLink(Ptr<RateErrorModel> em1, Ptr<RateErrorModel> em2, bool fail, std::string
               << std::endl;
 }
 
-// Read-only lookup of the route R1 currently uses toward Host B (no route is installed)
+// Print the next hop a router currently uses toward dst
 static void
 ShowRoute(Ptr<Node> node, std::string label, Ipv4Address dst)
 {
@@ -124,8 +124,7 @@ ShowRoute(Ptr<Node> node, std::string label, Ipv4Address dst)
     }
 }
 
-// Read-only monitor: every 0.1 s, look up the next hop R1 uses toward Host B and R4 uses
-// toward Host A, and print a line whenever it changes. It never installs or changes a route.
+// Every 0.1 s, print R1's and R4's next hop whenever it changes (read-only)
 static std::string
 NextHop(Ptr<Node> node, Ipv4Address dst)
 {
@@ -214,10 +213,7 @@ main(int argc, char* argv[])
               << failTime2 << "-" << restoreTime2 << " s" << std::endl;
 
     Config::SetDefault("ns3::TcpSocket::SegmentSize", UintegerValue(1448));
-    // OLSR needs ~11 s to learn routes (HELLO 2 s, TC/HNA 5 s), so the first SYN at 1.2 s
-    // is dropped. ns-3's default SYN timeout is 3 s (doubling: 4.2, 10.2, 22.2, 46.2 s),
-    // which would delay the connection until 46 s. Use the RFC 6298 initial RTO of 1 s
-    // (as Linux does): retries at 2.2, 4.2, 8.2, 16.2 s -> connection opens at ~16.2 s.
+    // 1 s SYN timeout (RFC 6298) so the connection opens soon after OLSR has routes
     Config::SetDefault("ns3::TcpSocket::ConnTimeout", TimeValue(Seconds(1.0)));
 
     Ptr<Node> hostA = CreateObject<Node>();
@@ -254,9 +250,7 @@ main(int argc, char* argv[])
 
     // Internet stacks: OLSR on routers only
     OlsrHelper olsr;
-    // OLSR runs on the core links only. The LAN interfaces (index 1 on R1 and R4, the first
-    // device installed) are excluded, so no OLSR HELLOs go to the hosts; the LANs are
-    // announced with HNA instead (below).
+    // OLSR on core links only; the LANs are announced with HNA below
     olsr.ExcludeInterface(R(1), 1);
     olsr.ExcludeInterface(R(4), 1);
     Ipv4StaticRoutingHelper staticRh;
@@ -397,13 +391,11 @@ main(int argc, char* argv[])
     std::cout << "\n----- FlowMonitor summary (TCP flows; OLSR control packets are broadcast and not\n"
                  "      classified as flows) -----"
               << std::endl;
-    uint32_t olsrFlows = 0;
     for (auto& kv : monitor->GetFlowStats())
     {
         auto t = cls->FindFlow(kv.first);
         if (t.protocol != 6)
         {
-            olsrFlows++; // OLSR control (UDP 698)
             continue;
         }
         const auto& s = kv.second;

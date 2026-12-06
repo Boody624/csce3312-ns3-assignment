@@ -55,8 +55,7 @@ AddRoute(Ptr<Node> node, const char* dst, const char* mask, const char* nextHop)
     NS_FATAL_ERROR("No interface for next hop " << nextHop);
 }
 
-// Console evidence of fragmentation: every UDP IPv4 packet a node transmits is printed with
-// its IP identification, fragment offset, MF flag and total length.
+// Print id, fragment offset, MF flag and length of every UDP packet a node sends
 static void
 IpTx(std::string who, Ptr<const Packet> p, Ptr<Ipv4> ipv4, uint32_t iface)
 {
@@ -86,9 +85,7 @@ main(int argc, char* argv[])
     cmd.AddValue("arpQueue", "Packets an ARP entry may queue while waiting for a reply", arpQueue);
     cmd.Parse(argc, argv);
 
-    // While a router waits for an ARP reply it can only hold PendingQueueSize packets.
-    // Fragments are separate packets, so a datagram split into more fragments than that
-    // loses fragments on the very first transmission (see report).
+    // Packets held per neighbour while its ARP reply is pending
     Config::SetDefault("ns3::ArpCache::PendingQueueSize", UintegerValue(arpQueue));
 
     std::string tag = "fq-" + std::to_string(size);
